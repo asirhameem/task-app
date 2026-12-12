@@ -7,9 +7,9 @@ variable "region" {
 }
 
 variable "instance_type" {
-  description = "Server size. t3.small = 2 vCPU, 2 GB RAM (~US$15/month)"
+  description = "Server size. t3.micro = 2 vCPU, 1 GB RAM, free-tier eligible"
   type        = string
-  default     = "t3.small"
+  default     = "t3.micro"
 }
 
 variable "public_key_path" {

@@ -4,7 +4,7 @@ output "public_ip" {
 }
 
 output "ssh_command" {
-  value = "ssh ubuntu@${aws_eip.app.public_ip}"
+  value = "ssh ec2-user@${aws_eip.app.public_ip}"
 }
 
 output "app_url" {

@@ -17,10 +17,10 @@ provider "aws" {
   region = var.region
 }
 
-# Look up the newest Ubuntu 24.04 image (AMI = the OS "disk template").
+# Look up the newest Amazon Linux 2023 image (AMI = the OS "disk template").
 # AWS publishes the current ID in a public parameter, so we never hardcode it.
-data "aws_ssm_parameter" "ubuntu" {
-  name = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+data "aws_ssm_parameter" "al2023" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
 # Use the default network AWS gives every account (a "VPC"), keeps this simple.
@@ -66,22 +66,34 @@ resource "aws_security_group" "app" {
 
 # The server itself.
 resource "aws_instance" "app" {
-  ami                    = data.aws_ssm_parameter.ubuntu.value
+  ami                    = data.aws_ssm_parameter.al2023.value
   instance_type          = var.instance_type
   key_name               = aws_key_pair.app.key_name
   vpc_security_group_ids = [aws_security_group.app.id]
 
   root_block_device {
-    volume_size = 20 # GB of disk; postgres data + docker images live here
+    volume_size = 20 # GB of disk (free tier allows up to 30); postgres data + docker images live here
     volume_type = "gp3"
   }
 
-  # Runs once, as root, on first boot: installs Docker.
+  # Runs once, as root, on first boot: swap + Docker + Compose.
   user_data = <<-EOT
     #!/bin/bash
     set -eux
-    curl -fsSL https://get.docker.com | sh
-    usermod -aG docker ubuntu
+    # t3.micro has only 1 GB RAM; 2 GB swap stops `npm run build` being killed
+    fallocate -l 2G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+    swapon /swapfile
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    # Docker + Compose plugin (Amazon Linux 2023)
+    dnf install -y docker
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose
+    chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    systemctl enable --now docker
+    usermod -aG docker ec2-user
   EOT
 
   tags = { Name = "tasks-app" }
