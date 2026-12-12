@@ -1,4 +1,5 @@
 import express from "express";
+import { tasksRouter } from "./routes/tasks.js";
 
 export function createApp(pool) {
   const app = express();
@@ -14,6 +15,7 @@ export function createApp(pool) {
   });
 
   // MOUNT ROUTERS HERE
+  app.use("/api/tasks", tasksRouter(pool));
 
   app.use((_req, res) => res.status(404).json({ error: "not found" }));
 
