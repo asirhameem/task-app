@@ -18,9 +18,18 @@ provider "aws" {
 }
 
 # Look up the newest Amazon Linux 2023 image (AMI = the OS "disk template").
-# AWS publishes the current ID in a public parameter, so we never hardcode it.
-data "aws_ssm_parameter" "al2023" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+# Terraform asks EC2 for the newest matching image, so we never hardcode an ID.
+data "aws_ami" "al2023" {
+  most_recent = true
+  owners      = ["amazon"]
+  filter {
+    name   = "name"
+    values = ["al2023-ami-2023.*-kernel-*-x86_64"]
+  }
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
 }
 
 # Use the default network AWS gives every account (a "VPC"), keeps this simple.
@@ -66,7 +75,7 @@ resource "aws_security_group" "app" {
 
 # The server itself.
 resource "aws_instance" "app" {
-  ami                    = data.aws_ssm_parameter.al2023.value
+  ami                    = data.aws_ami.al2023.id
   instance_type          = var.instance_type
   key_name               = aws_key_pair.app.key_name
   vpc_security_group_ids = [aws_security_group.app.id]
