@@ -27,7 +27,7 @@ cd infra
 cp terraform.tfvars.example terraform.tfvars
 # edit my_ip_cidr: get your IP with `curl ifconfig.me`, write it as x.x.x.x/32
 terraform init
-terraform plan      # read it: should say "5 to add"
+terraform plan      # read it: should say "4 to add" (key pair, security group, instance, Elastic IP)
 terraform apply     # type yes
 ```
 It prints `public_ip`, `ssh_command`, `app_url`. Wait ~2 min for Docker to finish installing (`ssh ...` then `docker --version`).
