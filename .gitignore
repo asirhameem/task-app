@@ -3,3 +3,9 @@ dist/
 .env
 .superpowers/
 *.log
+
+# terraform
+.terraform/
+*.tfstate*
+terraform.tfvars
+crash.log

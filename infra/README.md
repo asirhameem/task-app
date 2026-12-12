@@ -1,0 +1,55 @@
+# Infra: create the EC2 server with Terraform
+
+## The concepts (5 minutes)
+- **AWS** rents you computers and networking by the hour.
+- **EC2 instance** = one virtual server. Ours runs Ubuntu + Docker, and Docker runs your 3 containers (db, api, web).
+- **Security group** = firewall. We open port 80 (website) to everyone and port 22 (SSH login) to *only your IP*.
+- **Elastic IP** = a fixed public IP so the address doesn't change on restart.
+- **Terraform** = you describe the above in `.tf` files; it creates/updates/deletes them for you. Key commands:
+  - `terraform init` download the AWS plugin (once)
+  - `terraform plan` preview changes, touches nothing
+  - `terraform apply` really create them
+  - `terraform destroy` delete everything (stops billing)
+- **State** (`terraform.tfstate`) = Terraform's notebook of what it created. Don't delete or commit it.
+
+Files: `main.tf` (the resources), `variables.tf` (inputs), `outputs.tf` (what gets printed).
+
+## One-time setup
+1. **AWS account**: sign up at aws.amazon.com. Enable MFA on the root user, then don't use root day-to-day.
+2. **IAM user** (a limited login for Terraform): Console → IAM → Users → Create user → attach policy `AmazonEC2FullAccess` → Security credentials → Create access key (CLI use). Save the key ID + secret.
+3. **Install tools** (mac): `brew install awscli` and `brew tap hashicorp/tap && brew install hashicorp/tap/terraform`
+4. `aws configure` → paste key ID, secret, region (`ap-southeast-1`), output `json`. Check: `aws sts get-caller-identity`
+5. SSH key: you already have `~/.ssh/id_ed25519.pub`. (Otherwise `ssh-keygen -t ed25519`.)
+
+## Create the server
+```bash
+cd infra
+cp terraform.tfvars.example terraform.tfvars
+# edit my_ip_cidr: get your IP with `curl ifconfig.me`, write it as x.x.x.x/32
+terraform init
+terraform plan      # read it: should say "5 to add"
+terraform apply     # type yes
+```
+It prints `public_ip`, `ssh_command`, `app_url`. Wait ~2 min for Docker to finish installing (`ssh ...` then `docker --version`).
+
+## Deploy the app onto it
+From the repo root on your laptop (replace IP):
+```bash
+IP=$(terraform -chdir=infra output -raw public_ip)
+rsync -az --exclude node_modules --exclude .git --exclude dist --exclude deploy/.env --exclude infra ./ ubuntu@$IP:~/app/
+ssh ubuntu@$IP
+cd ~/app/deploy
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+docker compose up -d --build --wait
+bash smoke.sh
+```
+Open `app_url` in a browser. Redeploys: re-run the rsync and `docker compose up -d --build --wait`. More (backups, HTTPS): `deploy/RUNBOOK.md`.
+(If ssh says "docker: permission denied", log out and back in once.)
+
+## Cost and cleanup
+~US$15/month for t3.small + disk + IP while it exists. **When done: `terraform destroy`** (type yes). Verify in the EC2 console that nothing remains.
+
+## Safety notes
+- Never commit `terraform.tfstate`, `terraform.tfvars`, `deploy/.env` or AWS keys (all gitignored here).
+- If your home IP changes, SSH stops working: update `my_ip_cidr`, run `terraform apply`.
+- Port 80 is plain HTTP and the app has no login: anyone with the URL can edit tasks. Fine for a demo; add HTTPS/auth before real use.
