@@ -1,5 +1,8 @@
 import { useState } from 'react'
 
+// App shows the banner for toggle/delete failures; swallow here to avoid unhandled rejections.
+const noop = () => {}
+
 function TaskItem({ task, onToggle, onRename, onDelete }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(task.title)
@@ -44,11 +47,11 @@ function TaskItem({ task, onToggle, onRename, onDelete }) {
   return (
     <li>
       <label>
-        <input type="checkbox" checked={task.done} onChange={() => onToggle(task.id, !task.done)} />
+        <input type="checkbox" checked={task.done} onChange={() => onToggle(task.id, !task.done).catch(noop)} />
         <span className={task.done ? 'done' : undefined}>{task.title}</span>
       </label>
       <button onClick={startEdit}>Edit</button>
-      <button onClick={() => onDelete(task.id)}>Delete</button>
+      <button onClick={() => onDelete(task.id).catch(noop)}>Delete</button>
     </li>
   )
 }
