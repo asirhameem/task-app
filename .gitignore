@@ -9,3 +9,6 @@ dist/
 *.tfstate*
 terraform.tfvars
 crash.log
+
+# local notes/plans, not part of the repo
+docs/
